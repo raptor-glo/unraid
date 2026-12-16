@@ -27,7 +27,7 @@ This repo is public because the Docker tab loads the icons from
 
 ## Changing things
 
-Run these on the studio, in `~/code/unraid`:
+Run these on the studio, in `~/projects/unraid`:
 
 1. **New folder icon**: download the icon you want (Flaticon's animated
    icons, GIF), and get it onto the studio in any of these ways:
