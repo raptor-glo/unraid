@@ -11,8 +11,9 @@ scripts/add-icon.sh           store an icon you downloaded as a folder icon
 scripts/apply-docker-tab.py   make Raptor's Docker tab match layout.json
 ```
 
-This repo is public because the Docker tab loads the icons from
-`raw.githubusercontent.com`. Keep anything private out of it.
+Folder icons are embedded in Folder View 2's config on Raptor (as `data:`
+URIs) when the layout is applied, so nothing loads from GitHub and this repo
+can be private. The icons work even when the internet is down.
 
 ## How the Docker tab works
 
@@ -39,7 +40,8 @@ Run these on the studio, in `~/projects/unraid`:
    resizes GIFs to 128 px, keeping every frame, names the file after the
    folder, and records the credit. Free Flaticon icons need the author's name.
 2. **Move or add a container**: edit `docker-tab/layout.json`.
-3. Commit and push. Icons load from GitHub, so push before applying.
+3. Commit and push, so the change is kept. The apply step reads icons from
+   this checkout, so a new icon shows up as soon as you apply.
 4. `scripts/apply-docker-tab.py` shows the changes. Close the Docker tab in
    your browser, then `scripts/apply-docker-tab.py --apply`, then refresh
    the Docker tab. Each apply backs up the three files on Raptor first
