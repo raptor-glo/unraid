@@ -14,12 +14,18 @@ order. Which containers autostart is never changed here: only their order,
 plus the waits in layout.json. Close the Docker tab in your browser before
 --apply, or it can save its old layout back over this one.
 
+Folder icons are embedded in docker.json as data: URIs (Folder View 2
+supports them), read from icons/ in this checkout. Nothing loads from GitHub,
+so the repo can stay private and the icons work with no internet.
+
 Containers whose `folder.view2` label already names their folder are left out
 of that folder's list (Folder View 2 adds them by label; listing them too
 would show them twice).
 """
 import argparse
+import base64
 import difflib
+import hashlib
 import json
 import os
 import subprocess
@@ -32,6 +38,8 @@ HOST = os.environ.get("RAPTOR_HOST", "raptor")
 FOLDERS_FILE = "/boot/config/plugins/folder.view2/docker.json"
 PREFS_FILE = "/boot/config/plugins/dockerMan/userprefs.cfg"
 AUTOSTART_FILE = "/var/lib/docker/unraid-autostart"
+ICON_TYPES = {".gif": "image/gif", ".png": "image/png", ".jpg": "image/jpeg",
+              ".jpeg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml"}
 
 
 def ssh(cmd, stdin=None):
@@ -44,6 +52,22 @@ def ssh(cmd, stdin=None):
 
 def read_remote(path):
     return ssh(f"cat '{path}' 2>/dev/null || true")
+
+
+def icon_data_uri(path):
+    """The icon file as a data: URI, so Folder View 2 needs no web server."""
+    mime = ICON_TYPES.get(path.suffix.lower())
+    if not mime:
+        sys.exit(f"✗ icon {path.name}: unsupported type (use {', '.join(ICON_TYPES)})")
+    return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode()
+
+
+def short_icon(value):
+    """A data: URI shortened for the diff: its type plus a hash of its bytes."""
+    if isinstance(value, str) and value.startswith("data:"):
+        head, _, body = value.partition(",")
+        return f"{head},… ({len(body) // 1024} KB, sha {hashlib.sha256(body.encode()).hexdigest()[:8]})"
+    return value
 
 
 def containers_on_raptor():
@@ -60,7 +84,6 @@ def build(layout, current_folders, current_autostart, containers):
     warnings = []
     placed = []
     default_settings = next(iter(current_folders.values()), {}).get("settings", {})
-    base = layout["icon_base_url"]
 
     folders = {}
     for f in layout["folders"]:
@@ -78,7 +101,7 @@ def build(layout, current_folders, current_autostart, containers):
         old = current_folders.get(f["id"], {})
         folders[f["id"]] = {
             "name": f["name"],
-            "icon": base + f["icon"],
+            "icon": icon_data_uri(icon),
             "settings": old.get("settings", default_settings),
             "regex": "",
             "containers": members,
@@ -151,7 +174,15 @@ def main():
         layout, current_folders, current_autostart, containers)
 
     # Show the folders file as readable JSON; it's written compact, as the plugin does.
-    pretty = lambda s: json.dumps(json.loads(s), indent=1, ensure_ascii=False) + "\n" if s.strip() else ""
+    # Embedded icons are shown as their type, size and a short hash, not the base64.
+    def pretty(s):
+        if not s.strip():
+            return ""
+        data = json.loads(s)
+        for folder in data.values():
+            if isinstance(folder, dict) and "icon" in folder:
+                folder["icon"] = short_icon(folder["icon"])
+        return json.dumps(data, indent=1, ensure_ascii=False) + "\n"
     changed = [
         show_diff("folders (docker.json)", pretty(raw_folders), pretty(new_folders)),
         show_diff("tab order (userprefs.cfg)", current_prefs, new_prefs),
